@@ -134,7 +134,8 @@ folders you need, into `data/`:
 | S2_Embed forecasting | `S2_Embed/` | 15 GB | `hf download JingtaoLi/E2Forecast-data --repo-type dataset --include "S2_Embed/*" --local-dir data` |
 | INR training | `INR/` | 97 MB | `hf download JingtaoLi/E2Forecast-data --repo-type dataset --include "INR/*" --local-dir data` |
 | INR downstream probes | third-party, see below | 10 MB | — |
-| GSA anomaly detection | not released yet | — | — |
+| GSA anomaly detection | `GSA/embeddings_olmoearth_nano_patch5/` (OlmoEarth-nano embeddings) | 13 GB | `hf download JingtaoLi/E2Forecast-data --repo-type dataset --include "GSA/embeddings_olmoearth_nano_patch5/*" --local-dir data` |
+| GSA labels and raw images (for `infer.py` / `evaluate.py`) | `GSA/raw/` (10-band Sentinel-2 + 10 m labels) | 29 GB | `hf download JingtaoLi/E2Forecast-data --repo-type dataset --include "GSA/raw/*" --local-dir data` |
 
 Evaluating a released checkpoint only needs that experiment's data plus the checkpoint; training needs the same data.
 
@@ -144,8 +145,8 @@ The INR downstream probes use third-party data that we do not redistribute. Put 
 - `stationDataAll.csv`, the station air temperatures of Hooker et al. (2018), [download](https://springernature.figshare.com/ndownloader/files/12609182);
 - California Housing is fetched automatically by scikit-learn.
 
-The GSA embeddings and the dated SSL4EO-S12 shards (used to train `inr_date.pt`) will be released later; the
-released `gsa.pt` and `inr_date.pt` can be used without them.
+The dated SSL4EO-S12 shards (used to train `inr_date.pt`) will be released later; the released `inr_date.pt` can be
+used without them.
 
 After downloading, `data/` looks like:
 
@@ -159,6 +160,9 @@ data/
 │   ├── benchmark_config/      config.json, split_1461_486_486.json, {val,test}_samples.npz
 │   └── PASTIS/metadata.geojson
 ├── INR/satclip_s2_100k/       satclip_embeddings_location_{000493..000542}.tar
+├── GSA/
+│   ├── embeddings_olmoearth_nano_patch5/   <category>/<event>/<timestamp>.tif, 128-band float16, 50 m
+│   └── raw/                   <category>/<event>/<timestamp>.tif (10-band Sentinel-2, 10 m) and *_label.tif
 ├── downstream/                labels_population.csv, labels_elevation.csv, stationDataAll.csv
 └── gsa_manifest.json          (in the repository) the 55 GSA events
 ```
@@ -198,10 +202,10 @@ python scripts/s2_embed/train.py --data-root data/S2_Embed --output-dir runs/s2_
 <summary><b>Anomaly change detection on GSA</b></summary>
 
 ```bash
-python scripts/gsa/train.py --embedding-root data/GSA/embeddings_patch5 --output-dir runs/gsa
-python scripts/gsa/infer.py --checkpoint checkpoints/gsa.pt --embedding-root data/GSA/embeddings_patch5 \
-    --label-root data/GSA/original --output-dir results/gsa
-python scripts/gsa/evaluate.py --results-root results/gsa --label-root data/GSA/original
+python scripts/gsa/train.py --embedding-root data/GSA/embeddings_olmoearth_nano_patch5 --output-dir runs/gsa
+python scripts/gsa/infer.py --checkpoint checkpoints/gsa.pt --embedding-root data/GSA/embeddings_olmoearth_nano_patch5 \
+    --label-root data/GSA/raw --output-dir results/gsa
+python scripts/gsa/evaluate.py --results-root results/gsa --label-root data/GSA/raw
 ```
 
 For every event, the last image is the observation and the three images before it are the context. The score map
@@ -210,7 +214,8 @@ bilinearly upsampled to the 10 m labels. Evaluation follows HyperFree / ESIA: fa
 precision, one threshold is tuned per category, and event F₁ is averaged within each category and then over
 categories. Expected averages: recall 65.48, precision 48.84, F₁ 48.70.
 
-The GSA embeddings are not released yet; `data/gsa_manifest.json` lists the 55 events.
+The GSA data is in the `GSA/` folder of [E2Forecast-data](https://huggingface.co/datasets/JingtaoLi/E2Forecast-data)
+(see [Data](#-data)); `data/gsa_manifest.json` lists the 55 events.
 
 </details>
 
